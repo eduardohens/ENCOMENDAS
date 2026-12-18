@@ -114,7 +114,18 @@ $('#lform').addEventListener('submit', async e => {
 	e.preventDefault();
 	$('#lmsg').textContent = '';
 	const { error } = await sb.auth.signInWithPassword({ email: ADMIN_EMAIL, password: $('#lpass').value });
-	if(error){ $('#lmsg').textContent = 'Senha incorreta.'; return; }
+	if(error){
+		const m = error.message || '';
+		$('#lmsg').textContent = /invalid login credentials/i.test(m)
+			? 'E-mail ou senha incorretos. Confira se o usuário foi criado em Authentication > Users com o mesmo e-mail do admin.html.'
+			: 'Erro do Supabase: ' + m;
+		return;
+	}
+	const { data:{ user } } = await sb.auth.getUser();
+	if(!user || (user.email||'').toLowerCase() !== ADMIN_EMAIL.toLowerCase()){
+		$('#lmsg').textContent = 'Este usuário não é o administrador configurado.';
+		await sb.auth.signOut(); return;
+	}
 	$('#lpass').value = '';
 	enter();
 });
@@ -234,7 +245,7 @@ $('#list').addEventListener('click', async e => {
 /* ---------- início ---------- */
 (async()=>{
 	const { data:{ session } } = await sb.auth.getSession();
-	if(session && session.user.email === ADMIN_EMAIL) enter();
+	if(session && (session.user.email||'').toLowerCase() === ADMIN_EMAIL.toLowerCase()) enter();
 })();
 </script>
 </body>
