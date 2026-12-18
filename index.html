@@ -1,0 +1,511 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Conferência de Embalagem</title>
+<style>
+:root{--bg:#f4f5f7;--card:#fff;--tx:#1b1f24;--mut:#6b7380;--bd:#dde1e7;--pri:#1f6feb;--red:#d92d20;--ok:#12805c}
+@media(prefers-color-scheme:dark){:root{--bg:#14171b;--card:#1d2127;--tx:#e8ebef;--mut:#98a1ad;--bd:#2d333b;--pri:#4c8dff;--red:#f0524a;--ok:#35c28f}}
+*{box-sizing:border-box}
+body{margin:0;font-family:system-ui,Segoe UI,Roboto,sans-serif;background:var(--bg);color:var(--tx)}
+header{display:flex;align-items:center;gap:16px;padding:12px 20px;background:var(--card);border-bottom:1px solid var(--bd)}
+header h1{font-size:18px;margin:0;flex:1}
+.who{color:var(--mut);font-size:13px}
+.tabs button{border:0;background:none;color:var(--mut);font-size:15px;padding:8px 14px;border-radius:8px;cursor:pointer}
+.tabs button.on{background:var(--pri);color:#fff}
+main{max-width:1100px;margin:0 auto;padding:20px}
+.card{background:var(--card);border:1px solid var(--bd);border-radius:12px;padding:16px;margin-bottom:16px}
+.hidden{display:none!important}
+.banner{background:#fff4d6;color:#5c4400;border:1px solid #f0d27a;border-radius:10px;padding:12px 16px;margin-bottom:16px;display:flex;gap:12px;align-items:center;flex-wrap:wrap}
+button.p{background:var(--pri);color:#fff;border:0;border-radius:8px;padding:9px 16px;font-size:14px;cursor:pointer}
+button.s{background:none;color:var(--tx);border:1px solid var(--bd);border-radius:8px;padding:7px 12px;font-size:13px;cursor:pointer}
+button.d{color:var(--red)}
+input,select{font-size:15px;padding:9px 12px;border:1px solid var(--bd);border-radius:8px;background:var(--bg);color:var(--tx)}
+.codebox{display:flex;gap:12px;align-items:center;flex-wrap:wrap}
+#code{font-size:28px;font-family:ui-monospace,Consolas,monospace;letter-spacing:2px;flex:1;min-width:260px;padding:14px 16px}
+.stage{position:relative;background:#000;border-radius:12px;overflow:hidden;border:4px solid transparent}
+.stage.rec{border-color:var(--red)}
+video{display:block;width:100%;max-height:62vh;background:#000}
+.badge{position:absolute;top:12px;left:12px;background:var(--red);color:#fff;padding:6px 12px;border-radius:20px;font-weight:600;font-size:14px;display:none}
+.rec .badge{display:block;animation:b 1s infinite}
+@keyframes b{50%{opacity:.5}}
+.status{margin-top:12px;font-size:18px;font-weight:600;min-height:28px}
+.status.err{color:var(--red)}.status.ok{color:var(--ok)}
+.hint{color:var(--mut);font-size:13px}
+.row{display:flex;gap:12px;align-items:center;flex-wrap:wrap}
+table{width:100%;border-collapse:collapse;font-size:14px}
+th,td{text-align:left;padding:10px 8px;border-bottom:1px solid var(--bd)}
+td.code{font-family:ui-monospace,Consolas,monospace;font-weight:600}
+td.act{text-align:right;white-space:nowrap}
+.grid{display:grid;grid-template-columns:1fr;gap:16px}
+@media(min-width:900px){.grid.has-player{grid-template-columns:1fr 1fr}}
+/* login */
+#login{min-height:100vh;display:flex;align-items:center;justify-content:center;padding:20px}
+#login .box{width:100%;max-width:380px;background:var(--card);border:1px solid var(--bd);border-radius:14px;padding:28px}
+#login h1{font-size:20px;margin:0 0 4px}
+#login label{display:block;font-size:13px;color:var(--mut);margin:14px 0 4px}
+#login input{width:100%}
+#login .msg{margin-top:14px;font-size:14px;color:var(--red);min-height:20px}
+#login .link{background:none;border:0;color:var(--pri);cursor:pointer;font-size:14px;padding:0;margin-top:16px}
+</style>
+</head>
+<body>
+
+<!-- ===================== LOGIN ===================== -->
+<div id="login">
+	<div class="box">
+		<h1>📦 Conferência de Embalagem</h1>
+		<div class="hint" id="lsub">Entre com o seu código e a sua senha.</div>
+		<form id="lform" autocomplete="on">
+			<label for="lcode">Código do cliente</label>
+			<input id="lcode" name="username" autocomplete="username" required>
+			<label for="lpass">Senha</label>
+			<input id="lpass" name="password" type="password" autocomplete="current-password" required>
+			<div id="l2wrap" class="hidden">
+				<label for="lpass2">Repita a senha</label>
+				<input id="lpass2" type="password" autocomplete="new-password">
+			</div>
+			<button class="p" id="lbtn" type="submit" style="width:100%;margin-top:18px;padding:12px">Entrar</button>
+		</form>
+		<div class="msg" id="lmsg"></div>
+		<button class="link" id="ltoggle" type="button">Primeiro acesso? Criar minha senha</button>
+		<div class="hint" style="margin-top:16px" id="lsupport"></div>
+	</div>
+</div>
+
+<!-- ===================== PROGRAMA ===================== -->
+<div id="app" class="hidden">
+<header>
+	<h1>📦 Conferência de Embalagem</h1>
+	<span class="who" id="who"></span>
+	<nav class="tabs">
+		<button id="t-rec" class="on">Gravar</button>
+		<button id="t-lib">Buscar vídeos</button>
+	</nav>
+	<button class="s" id="logout">Sair</button>
+</header>
+<main>
+	<div id="banner" class="banner hidden"></div>
+
+	<!-- ABA GRAVAR -->
+	<section id="v-rec">
+		<div class="card">
+			<div class="codebox">
+				<input id="code" maxlength="20" placeholder="Leia o código de barras do pedido" autocomplete="off">
+			</div>
+			<div class="hint" style="margin-top:8px">Bipe ou digite o código (até 20 caracteres) e aperte <b>ESPAÇO</b> para começar a gravar. Aperte <b>ESPAÇO</b> de novo para terminar e salvar.</div>
+			<div id="status" class="status"></div>
+		</div>
+		<div class="stage" id="stage">
+			<video id="cam" autoplay muted playsinline></video>
+			<div class="badge">● GRAVANDO <span id="timer">00:00</span></div>
+		</div>
+		<div class="card row" style="margin-top:16px">
+			<label>Câmera: <select id="camsel"></select></label>
+			<label><input type="checkbox" id="mic"> Gravar áudio</label>
+			<span style="flex:1"></span>
+			<span class="hint" id="folderinfo"></span>
+			<button class="s" id="pick">Escolher pasta</button>
+		</div>
+	</section>
+
+	<!-- ABA BIBLIOTECA -->
+	<section id="v-lib" class="hidden">
+		<div class="card row">
+			<input id="q" placeholder="Digite o código do pedido…" style="flex:1;min-width:240px;font-size:18px">
+			<label class="hint">Apagar vídeos com mais de
+				<input type="number" id="days" min="1" max="3650" style="width:80px;padding:5px 8px"> dias</label>
+			<button class="s" id="refresh">Atualizar</button>
+		</div>
+		<div class="grid" id="grid">
+			<div class="card">
+				<table>
+					<thead><tr><th>Pedido</th><th>Data</th><th>Tamanho</th><th></th></tr></thead>
+					<tbody id="list"></tbody>
+				</table>
+				<div id="empty" class="hint" style="padding:12px 0"></div>
+			</div>
+			<div class="card hidden" id="playercard">
+				<div class="row" style="margin-bottom:8px"><b id="ptitle" style="flex:1"></b><button class="s" id="pclose">Fechar</button></div>
+				<video id="player" controls style="width:100%;border-radius:8px"></video>
+			</div>
+		</div>
+	</section>
+</main>
+</div>
+
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.min.js"></script>
+<script>
+/* =====================================================================
+   CONFIGURAÇÃO — preencha com os dados do seu projeto Supabase
+   (Project Settings → API). A chave "anon public" pode ficar visível.
+   ===================================================================== */
+const SUPABASE_URL = 'https://znupmeynlatiamfehujf.supabase.co/rest/v1/';
+const SUPABASE_KEY = 'sb_publishable_54A74ino97XC1An2J5qHkw_9Zl8K18n';
+const SUPORTE_TEXTO = 'Dúvidas ou problemas de acesso? Fale com o suporte: (19)99112-4972)';
+const EMAIL_DOMINIO = 'clientes.example.com';   // não precisa mudar (não é um e-mail real)
+
+const $ = s => document.querySelector(s);
+const MSG = {
+	bloqueado:   'Seu acesso está bloqueado. Entre em contato com o suporte.',
+	vencido:     'Seu acesso venceu. Entre em contato com o suporte para renovar.',
+	dispositivo: 'Este computador não está autorizado para o seu código. Entre em contato com o suporte.',
+	sem_cadastro:'Cadastro não encontrado. Entre em contato com o suporte.',
+	sem_login:   'Sessão expirada. Entre novamente.'
+};
+
+/* ---------- Supabase ---------- */
+const configurado = !SUPABASE_URL.startsWith('COLE_');
+const sb = configurado ? supabase.createClient(SUPABASE_URL, SUPABASE_KEY) : null;
+
+function deviceId(){
+	let d = localStorage.getItem('device_id');
+	if(!d){
+		d = (crypto.randomUUID ? crypto.randomUUID() : 'd-' + Math.random().toString(36).slice(2) + Date.now().toString(36));
+		localStorage.setItem('device_id', d);
+	}
+	return d;
+}
+function deviceLabel(){
+	const ua = navigator.userAgent;
+	const nav = ua.includes('Edg/') ? 'Edge' : ua.includes('Chrome/') ? 'Chrome' : 'Navegador';
+	return `${navigator.platform || ''} · ${nav}`;
+}
+function emailDe(code){ return `${code}@${EMAIL_DOMINIO}`; }
+function limpaCodigo(v){ return v.toLowerCase().replace(/[^a-z0-9_-]/g,''); }
+
+async function checkAccess(){
+	const { data, error } = await sb.rpc('check_access', { p_device: deviceId(), p_label: deviceLabel() });
+	if(error){
+		if(/jwt|token|auth/i.test(error.message||'') || error.status===401) return { ok:false, reason:'sem_login' };
+		return { net:true };
+	}
+	return data;
+}
+
+/* ---------- Tela de login ---------- */
+let modoCadastro = false, appAberto = false, pendingLock = null;
+
+function setModo(cad){
+	modoCadastro = cad;
+	$('#l2wrap').classList.toggle('hidden', !cad);
+	$('#lpass').autocomplete = cad ? 'new-password' : 'current-password';
+	$('#lbtn').textContent = cad ? 'Criar senha e entrar' : 'Entrar';
+	$('#lsub').textContent = cad ? 'Digite o código que você recebeu e escolha a sua senha.' : 'Entre com o seu código e a sua senha.';
+	$('#ltoggle').textContent = cad ? 'Já tenho senha. Entrar' : 'Primeiro acesso? Criar minha senha';
+	$('#lmsg').textContent = '';
+}
+function showLogin(msg=''){
+	$('#app').classList.add('hidden');
+	$('#login').classList.remove('hidden');
+	$('#lmsg').textContent = msg;
+	$('#lpass').value=''; $('#lpass2').value='';
+	$('#lbtn').disabled = false;
+}
+$('#ltoggle').onclick = () => setModo(!modoCadastro);
+$('#lsupport').textContent = SUPORTE_TEXTO;
+$('#lcode').addEventListener('input', e => { const c = limpaCodigo(e.target.value); if(c!==e.target.value) e.target.value=c; });
+
+$('#lform').addEventListener('submit', async e => {
+	e.preventDefault();
+	if(!configurado){ $('#lmsg').textContent='Programa ainda não configurado (faltam os dados do Supabase no arquivo).'; return; }
+	const code = limpaCodigo($('#lcode').value), pass = $('#lpass').value;
+	if(!code || !pass) return;
+	$('#lbtn').disabled = true; $('#lmsg').textContent='';
+	try{
+		if(modoCadastro){
+			if(pass.length < 6){ throw new Error('A senha precisa ter pelo menos 6 caracteres.'); }
+			if(pass !== $('#lpass2').value){ throw new Error('As senhas não são iguais.'); }
+			const { data, error } = await sb.auth.signUp({ email: emailDe(code), password: pass });
+			if(error){
+				if(/already|registered/i.test(error.message)) throw new Error('Este código já foi ativado. Use "Entrar" com a sua senha.');
+				throw new Error('Código inválido, já ativado ou bloqueado. Fale com o suporte.');
+			}
+			if(!data.session) throw new Error('Cadastro criado, mas o Supabase exige confirmação de e-mail. Peça ao administrador para desativar essa opção.');
+		}else{
+			const { error } = await sb.auth.signInWithPassword({ email: emailDe(code), password: pass });
+			if(error) throw new Error('Código ou senha incorretos.');
+		}
+		await afterAuth();
+	}catch(err){
+		$('#lmsg').textContent = err.message;
+		$('#lbtn').disabled = false;
+	}
+});
+
+/* ---------- Verificação de acesso ---------- */
+async function afterAuth(){
+	const r = await checkAccess();
+	if(r.net){
+		const last = +localStorage.getItem('lastOk') || 0;
+		if(Date.now() - last < 864e5) return openApp(localStorage.getItem('cname') || '');
+		showLogin('Sem conexão com o servidor. Conecte-se à internet para entrar.');
+		return;
+	}
+	if(!r.ok){
+		await sb.auth.signOut();
+		showLogin(MSG[r.reason] || 'Acesso negado.');
+		return;
+	}
+	localStorage.setItem('lastOk', Date.now());
+	localStorage.setItem('cname', r.name || '');
+	openApp(r.name || '');
+}
+async function lock(reason){
+	pendingLock = null;
+	await sb.auth.signOut();
+	if(stream){ stream.getTracks().forEach(t=>t.stop()); stream=null; }
+	appAberto = false;
+	showLogin(MSG[reason] || 'Acesso encerrado.');
+}
+function openApp(nome){
+	$('#login').classList.add('hidden');
+	$('#app').classList.remove('hidden');
+	$('#who').textContent = nome;
+	if(!appAberto){ appAberto = true; startApp(); }
+}
+$('#logout').onclick = async () => {
+	if(recording){ setStatus('Finalize a gravação antes de sair.','err'); return; }
+	await lock('sem_login'); showLogin('');
+};
+// reconfere o acesso a cada 5 minutos
+setInterval(async()=>{
+	if(!appAberto) return;
+	const r = await checkAccess();
+	if(r.net) return;
+	if(r.ok){ localStorage.setItem('lastOk', Date.now()); return; }
+	if(recording){ pendingLock = r.reason; return; }
+	lock(r.reason);
+}, 300000);
+
+/* =====================================================================
+   PROGRAMA DE GRAVAÇÃO
+   ===================================================================== */
+let dir = null, stream = null, rec = null, recording = false, tInt = null, t0 = 0;
+let curUrl = null;
+
+function idb(){return new Promise((res,rej)=>{const r=indexedDB.open('embalagem',1);r.onupgradeneeded=()=>r.result.createObjectStore('kv');r.onsuccess=()=>res(r.result);r.onerror=()=>rej(r.error)})}
+async function kvGet(k){try{const db=await idb();return await new Promise(res=>{const q=db.transaction('kv').objectStore('kv').get(k);q.onsuccess=()=>res(q.result);q.onerror=()=>res(undefined)})}catch{return undefined}}
+async function kvSet(k,v){try{const db=await idb();await new Promise(res=>{const tx=db.transaction('kv','readwrite');tx.objectStore('kv').put(v,k);tx.oncomplete=res;tx.onerror=res})}catch{}}
+
+function setStatus(msg, cls=''){const s=$('#status');s.textContent=msg;s.className='status '+cls}
+function pad(n){return String(n).padStart(2,'0')}
+function stamp(d=new Date()){return `${d.getFullYear()}-${pad(d.getMonth()+1)}-${pad(d.getDate())}_${pad(d.getHours())}-${pad(d.getMinutes())}-${pad(d.getSeconds())}`}
+function fmtSize(b){return b>1e9?(b/1e9).toFixed(2)+' GB':(b/1e6).toFixed(1)+' MB'}
+function beep(f=880,ms=120){try{const a=new (window.AudioContext||window.webkitAudioContext)();const o=a.createOscillator();o.frequency.value=f;o.connect(a.destination);o.start();setTimeout(()=>{o.stop();a.close()},ms)}catch{}}
+function sanitize(v){return v.replace(/[^A-Za-z0-9_-]/g,'').slice(0,20)}
+
+/* ---------- pasta ---------- */
+function showBanner(html){const b=$('#banner');b.innerHTML=html;b.classList.remove('hidden')}
+function hideBanner(){$('#banner').classList.add('hidden')}
+
+async function initFolder(){
+	if(!window.showDirectoryPicker){
+		showBanner('⚠️ Este navegador não permite salvar em pasta. Use o <b>Google Chrome</b> ou <b>Microsoft Edge</b>.');
+		return;
+	}
+	dir = await kvGet('dir') || null;
+	if(dir){
+		const p = await dir.queryPermission({mode:'readwrite'});
+		if(p==='granted'){ hideBanner(); await folderReady(); return; }
+		showBanner('Clique para reativar o acesso à pasta de vídeos: <button class="p" id="regrant">Reativar acesso</button>');
+		$('#regrant').onclick = async()=>{
+			if(await dir.requestPermission({mode:'readwrite'})==='granted'){ hideBanner(); await folderReady(); }
+		};
+	}else{
+		showBanner('Escolha a pasta onde os vídeos serão salvos: <button class="p" id="firstpick">Escolher pasta</button>');
+		$('#firstpick').onclick = pickFolder;
+	}
+}
+async function pickFolder(){
+	try{
+		dir = await showDirectoryPicker({mode:'readwrite',id:'embalagem'});
+		await kvSet('dir',dir);
+		hideBanner();
+		await folderReady();
+	}catch{}
+}
+async function folderReady(){
+	$('#folderinfo').textContent = '📁 Pasta: ' + dir.name;
+	const n = await cleanup();
+	if(n) setStatus(`${n} vídeo(s) antigo(s) apagado(s) automaticamente.`,'ok');
+	$('#code').focus();
+}
+
+/* ---------- limpeza automática ---------- */
+function keepDays(){return Math.max(1, parseInt(localStorage.getItem('days')||'90',10)||90)}
+async function cleanup(){
+	if(!dir) return 0;
+	const limit = Date.now() - keepDays()*864e5;
+	let n = 0;
+	for await(const [name,h] of dir.entries()){
+		if(h.kind!=='file' || !name.endsWith('.webm') || !name.includes('__')) continue;
+		try{
+			const f = await h.getFile();
+			if(f.lastModified < limit){ await dir.removeEntry(name); n++; }
+		}catch{}
+	}
+	return n;
+}
+
+/* ---------- câmera ---------- */
+async function startCamera(deviceId){
+	if(stream) stream.getTracks().forEach(t=>t.stop());
+	try{
+		stream = await navigator.mediaDevices.getUserMedia({
+			video: deviceId ? {deviceId:{exact:deviceId},width:{ideal:1280},height:{ideal:720}} : {width:{ideal:1280},height:{ideal:720}},
+			audio: $('#mic').checked
+		});
+		$('#cam').srcObject = stream;
+		const devs = (await navigator.mediaDevices.enumerateDevices()).filter(d=>d.kind==='videoinput');
+		const cur = stream.getVideoTracks()[0].getSettings().deviceId;
+		$('#camsel').innerHTML = devs.map((d,i)=>`<option value="${d.deviceId}" ${d.deviceId===cur?'selected':''}>${d.label||'Câmera '+(i+1)}</option>`).join('');
+	}catch(e){
+		setStatus('Não foi possível acessar a webcam. Permita o acesso à câmera no navegador.','err');
+	}
+}
+$('#camsel').onchange = e => { if(!recording) startCamera(e.target.value) };
+$('#mic').onchange = () => { if(!recording) startCamera($('#camsel').value) };
+
+/* ---------- gravação ---------- */
+function pickMime(){
+	for(const m of ['video/webm;codecs=vp9','video/webm;codecs=vp8','video/webm'])
+		if(MediaRecorder.isTypeSupported(m)) return m;
+	return '';
+}
+async function startRecording(){
+	if(!dir){ setStatus('Escolha primeiro a pasta de vídeos.','err'); beep(300,300); return; }
+	if(!stream){ setStatus('Webcam não disponível.','err'); beep(300,300); return; }
+	const cod = sanitize($('#code').value);
+	if(!cod){ setStatus('Digite ou bipe o código do pedido antes de gravar.','err'); beep(300,300); $('#code').focus(); return; }
+	$('#code').value = cod;
+
+	const name = `${cod}__${stamp()}.webm`;
+	let writable;
+	try{
+		const fh = await dir.getFileHandle(name,{create:true});
+		writable = await fh.createWritable();
+	}catch{
+		setStatus('Erro ao criar o arquivo. Verifique a permissão da pasta.','err'); return;
+	}
+	let chain = Promise.resolve();
+	rec = new MediaRecorder(stream,{mimeType:pickMime(),videoBitsPerSecond:2000000});
+	rec.ondataavailable = e => { if(e.data.size) chain = chain.then(()=>writable.write(e.data)) };
+	rec.onstop = async()=>{
+		try{ await chain; await writable.close(); setStatus(`✔ Vídeo salvo: pedido ${cod}`,'ok'); beep(1200,200); }
+		catch{ setStatus('Erro ao salvar o vídeo.','err'); }
+		$('#code').value=''; $('#code').readOnly=false; $('#code').focus();
+		if(pendingLock) lock(pendingLock);
+	};
+	rec.start(1000);
+	recording = true; t0 = Date.now();
+	$('#stage').classList.add('rec');
+	$('#code').readOnly = true;
+	setStatus(`Gravando pedido ${cod}… aperte ESPAÇO para finalizar.`);
+	beep(660,120);
+	tInt = setInterval(()=>{const s=Math.floor((Date.now()-t0)/1000);$('#timer').textContent=pad(Math.floor(s/60))+':'+pad(s%60)},500);
+}
+function stopRecording(){
+	if(!recording) return;
+	recording = false; clearInterval(tInt); $('#timer').textContent='00:00';
+	$('#stage').classList.remove('rec');
+	rec.stop();
+}
+
+/* ---------- teclado ---------- */
+const codeInput = $('#code');
+codeInput.addEventListener('input',()=>{ const c=sanitize(codeInput.value); if(c!==codeInput.value) codeInput.value=c; });
+document.addEventListener('keydown',e=>{
+	if(e.code!=='Space') return;
+	if(!appAberto || $('#v-rec').classList.contains('hidden')) return;   // só na aba Gravar, com login feito
+	e.preventDefault();
+	if(e.repeat) return;
+	recording ? stopRecording() : startRecording();
+});
+window.addEventListener('beforeunload',e=>{ if(recording){ e.preventDefault(); e.returnValue=''; } });
+
+/* ---------- abas ---------- */
+function tab(which){
+	if(recording){ setStatus('Finalize a gravação antes de trocar de aba.','err'); return; }
+	$('#v-rec').classList.toggle('hidden',which!=='rec');
+	$('#v-lib').classList.toggle('hidden',which!=='lib');
+	$('#t-rec').classList.toggle('on',which==='rec');
+	$('#t-lib').classList.toggle('on',which==='lib');
+	if(which==='lib'){ loadLib(); $('#q').focus(); } else { $('#code').focus(); }
+}
+$('#t-rec').onclick=()=>tab('rec');
+$('#t-lib').onclick=()=>tab('lib');
+$('#pick').onclick=pickFolder;
+
+/* ---------- biblioteca ---------- */
+let files = [];
+async function loadLib(){
+	if(!dir){ $('#list').innerHTML=''; $('#empty').textContent='Escolha a pasta de vídeos primeiro.'; return; }
+	files = [];
+	for await(const [name,h] of dir.entries()){
+		if(h.kind!=='file' || !name.endsWith('.webm') || !name.includes('__')) continue;
+		try{ const f = await h.getFile(); files.push({name,code:name.split('__')[0],date:f.lastModified,size:f.size,h}); }catch{}
+	}
+	files.sort((a,b)=>b.date-a.date);
+	renderLib();
+}
+function renderLib(){
+	const q = $('#q').value.trim().toLowerCase();
+	const res = files.filter(f=>!q || f.code.toLowerCase().includes(q)).slice(0,200);
+	$('#list').innerHTML = res.map((f,i)=>`<tr>
+		<td class="code">${f.code}</td>
+		<td>${new Date(f.date).toLocaleString('pt-BR')}</td>
+		<td>${fmtSize(f.size)}</td>
+		<td class="act">
+			<button class="p" data-a="play" data-i="${i}">▶ Assistir</button>
+			<button class="s" data-a="dl" data-i="${i}">Baixar</button>
+			<button class="s d" data-a="del" data-i="${i}">Apagar</button>
+		</td></tr>`).join('');
+	$('#empty').textContent = res.length ? '' : (q ? 'Nenhum vídeo encontrado para esse código.' : 'Nenhum vídeo gravado ainda.');
+	$('#list')._res = res;
+}
+$('#q').oninput = renderLib;
+$('#refresh').onclick = loadLib;
+$('#days').value = keepDays();
+$('#days').onchange = e => { localStorage.setItem('days', Math.max(1,parseInt(e.target.value)||90)); };
+
+$('#list').addEventListener('click',async e=>{
+	const b = e.target.closest('button'); if(!b) return;
+	const f = $('#list')._res[+b.dataset.i];
+	if(b.dataset.a==='play'){
+		const file = await f.h.getFile();
+		if(curUrl) URL.revokeObjectURL(curUrl);
+		curUrl = URL.createObjectURL(file);
+		$('#player').src = curUrl; $('#player').play();
+		$('#ptitle').textContent = `Pedido ${f.code} — ${new Date(f.date).toLocaleString('pt-BR')}`;
+		$('#playercard').classList.remove('hidden');
+		$('#grid').classList.add('has-player');
+	}else if(b.dataset.a==='dl'){
+		const file = await f.h.getFile();
+		const a = document.createElement('a'); a.href=URL.createObjectURL(file); a.download=f.name; a.click();
+	}else if(b.dataset.a==='del'){
+		if(confirm(`Apagar o vídeo do pedido ${f.code}?`)){ await dir.removeEntry(f.name); loadLib(); }
+	}
+});
+$('#pclose').onclick = ()=>{
+	$('#player').pause(); $('#player').removeAttribute('src');
+	$('#playercard').classList.add('hidden'); $('#grid').classList.remove('has-player');
+};
+
+/* ---------- início do programa (depois do login) ---------- */
+async function startApp(){
+	await initFolder();
+	await startCamera();
+	$('#code').focus();
+}
+
+/* ---------- início da página ---------- */
+(async()=>{
+	if(!configurado){ showLogin('Programa ainda não configurado (faltam os dados do Supabase no arquivo).'); return; }
+	const { data:{ session } } = await sb.auth.getSession();
+	if(session) afterAuth(); else showLogin('');
+})();
+</script>
+</body>
+</html>

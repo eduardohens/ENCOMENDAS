@@ -1,0 +1,241 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex, nofollow">
+<title>Administração — Conferência de Embalagem</title>
+<style>
+:root{--bg:#f4f5f7;--card:#fff;--tx:#1b1f24;--mut:#6b7380;--bd:#dde1e7;--pri:#1f6feb;--red:#d92d20;--ok:#12805c;--warn:#b54708}
+@media(prefers-color-scheme:dark){:root{--bg:#14171b;--card:#1d2127;--tx:#e8ebef;--mut:#98a1ad;--bd:#2d333b;--pri:#4c8dff;--red:#f0524a;--ok:#35c28f;--warn:#f79009}}
+*{box-sizing:border-box}
+body{margin:0;font-family:system-ui,Segoe UI,Roboto,sans-serif;background:var(--bg);color:var(--tx)}
+header{display:flex;align-items:center;gap:16px;padding:12px 20px;background:var(--card);border-bottom:1px solid var(--bd)}
+header h1{font-size:18px;margin:0;flex:1}
+main{max-width:1200px;margin:0 auto;padding:20px}
+.card{background:var(--card);border:1px solid var(--bd);border-radius:12px;padding:16px;margin-bottom:16px}
+.hidden{display:none!important}
+button.p{background:var(--pri);color:#fff;border:0;border-radius:8px;padding:9px 16px;font-size:14px;cursor:pointer}
+button.s{background:none;color:var(--tx);border:1px solid var(--bd);border-radius:8px;padding:6px 10px;font-size:13px;cursor:pointer}
+button.d{color:var(--red)}
+input{font-size:14px;padding:8px 10px;border:1px solid var(--bd);border-radius:8px;background:var(--bg);color:var(--tx)}
+label{font-size:12px;color:var(--mut);display:flex;flex-direction:column;gap:4px}
+.row{display:flex;gap:12px;align-items:flex-end;flex-wrap:wrap}
+table{width:100%;border-collapse:collapse;font-size:14px}
+th,td{text-align:left;padding:10px 8px;border-bottom:1px solid var(--bd);vertical-align:middle}
+td.code{font-family:ui-monospace,Consolas,monospace;font-weight:700}
+td.act{text-align:right}
+td.act button{margin-left:4px;margin-top:2px}
+.tag{display:inline-block;padding:3px 10px;border-radius:20px;font-size:12px;font-weight:600}
+.t-ok{background:#d1fadf;color:#05603a}.t-bl{background:#fee4e2;color:#b42318}
+.t-wa{background:#fef0c7;color:#93370d}.t-pe{background:#e0e7ff;color:#3730a3}
+tr.sub td{background:var(--bg);font-size:13px}
+.hint{color:var(--mut);font-size:13px}
+.msg{font-size:14px;min-height:20px;margin-top:8px}
+.msg.err{color:var(--red)}.msg.ok{color:var(--ok)}
+#login{min-height:100vh;display:flex;align-items:center;justify-content:center;padding:20px}
+#login .box{width:100%;max-width:360px;background:var(--card);border:1px solid var(--bd);border-radius:14px;padding:28px}
+#login input{width:100%;margin-top:6px}
+</style>
+</head>
+<body>
+
+<div id="login">
+	<div class="box">
+		<h2 style="margin:0 0 4px">🔐 Administração</h2>
+		<div class="hint" id="lemail"></div>
+		<form id="lform" style="margin-top:16px">
+			<input id="lpass" type="password" placeholder="Senha de administrador" autocomplete="current-password" required>
+			<button class="p" type="submit" style="width:100%;margin-top:14px;padding:11px">Entrar</button>
+		</form>
+		<div class="msg err" id="lmsg"></div>
+	</div>
+</div>
+
+<div id="app" class="hidden">
+<header>
+	<h1>🔐 Administração de clientes</h1>
+	<button class="s" id="reload">Atualizar</button>
+	<button class="s" id="logout">Sair</button>
+</header>
+<main>
+	<div class="card">
+		<b>Novo cliente</b>
+		<div class="row" style="margin-top:10px">
+			<label>Código (você passa ao cliente)<input id="n-code" maxlength="30" style="width:190px"></label>
+			<label>Nome do cliente<input id="n-name" style="width:220px"></label>
+			<label>Válido até (opcional)<input id="n-valid" type="date"></label>
+			<label>Máx. de computadores<input id="n-max" type="number" min="1" max="50" value="1" style="width:90px"></label>
+			<button class="p" id="n-add">Cadastrar</button>
+		</div>
+		<div class="msg" id="n-msg"></div>
+	</div>
+
+	<div class="card">
+		<div class="row" style="margin-bottom:10px">
+			<b style="flex:1">Clientes (<span id="count">0</span>)</b>
+			<input id="filter" placeholder="Filtrar por código ou nome…" style="width:260px">
+		</div>
+		<div style="overflow-x:auto">
+		<table>
+			<thead><tr><th>Código</th><th>Nome</th><th>Situação</th><th>Válido até</th><th>Computadores</th><th></th></tr></thead>
+			<tbody id="list"></tbody>
+		</table>
+		</div>
+		<div id="empty" class="hint" style="padding:12px 0"></div>
+	</div>
+	<div class="hint">
+		<b>Bloquear</b> corta o acesso do cliente (em até 5 minutos, se ele estiver com o programa aberto).
+		<b>Liberar nova senha</b> apaga a senha atual: o cliente usa "Primeiro acesso" para criar outra.
+		O limite de computadores conta apenas os não bloqueados.
+	</div>
+</main>
+</div>
+
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.min.js"></script>
+<script>
+/* =====================================================================
+   CONFIGURAÇÃO — mesmos dados do index.html + o seu e-mail de administrador
+   (o mesmo e-mail que você colocou no script SQL).
+   ===================================================================== */
+const SUPABASE_URL = 'https://znupmeynlatiamfehujf.supabase.co/rest/v1/';
+const SUPABASE_KEY = 'sb_publishable_54A74ino97XC1An2J5qHkw_9Zl8K18n';
+const ADMIN_EMAIL  = 'salvaticoeduardo01@gmail.com';
+
+const $ = s => document.querySelector(s);
+const sb = supabase.createClient(SUPABASE_URL, SUPABASE_KEY);
+const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+let clients = [], open = new Set();
+
+$('#lemail').textContent = 'Usuário: ' + ADMIN_EMAIL;
+
+/* ---------- login ---------- */
+$('#lform').addEventListener('submit', async e => {
+	e.preventDefault();
+	$('#lmsg').textContent = '';
+	const { error } = await sb.auth.signInWithPassword({ email: ADMIN_EMAIL, password: $('#lpass').value });
+	if(error){ $('#lmsg').textContent = 'Senha incorreta.'; return; }
+	$('#lpass').value = '';
+	enter();
+});
+async function enter(){
+	$('#login').classList.add('hidden'); $('#app').classList.remove('hidden');
+	$('#n-code').value = 'cli-' + Math.random().toString(36).slice(2,6);
+	load();
+}
+$('#logout').onclick = async () => { await sb.auth.signOut(); location.reload(); };
+$('#reload').onclick = load;
+$('#filter').oninput = render;
+
+/* ---------- dados ---------- */
+async function load(){
+	const { data, error } = await sb.from('clients').select('*, devices(*)').order('created_at',{ascending:false});
+	if(error){ $('#empty').textContent = 'Erro ao carregar: ' + error.message; return; }
+	clients = data || [];
+	render();
+}
+function hoje(){ const d=new Date(); return `${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,'0')}-${String(d.getDate()).padStart(2,'0')}`; }
+function fmtData(s){ return s ? s.split('-').reverse().join('/') : '—'; }
+function fmtDT(s){ return new Date(s).toLocaleString('pt-BR'); }
+function situacao(c){
+	if(!c.active) return ['Bloqueado','t-bl'];
+	if(c.valid_until && c.valid_until < hoje()) return ['Vencido','t-wa'];
+	if(!c.user_id) return ['Aguardando 1º acesso','t-pe'];
+	return ['Ativo','t-ok'];
+}
+function render(){
+	const f = $('#filter').value.trim().toLowerCase();
+	const res = clients.filter(c => !f || c.code.includes(f) || (c.name||'').toLowerCase().includes(f));
+	$('#count').textContent = clients.length;
+	$('#list').innerHTML = res.map(c => {
+		const [txt,cls] = situacao(c);
+		const devs = c.devices || [];
+		const ativos = devs.filter(d=>!d.blocked).length;
+		let html = `<tr>
+			<td class="code">${esc(c.code.toUpperCase())}</td>
+			<td>${esc(c.name)}</td>
+			<td><span class="tag ${cls}">${txt}</span></td>
+			<td>${fmtData(c.valid_until)}</td>
+			<td>${ativos} de ${c.max_devices}</td>
+			<td class="act">
+				<button class="s" data-a="devs" data-id="${c.id}">Computadores (${devs.length})</button>
+				<button class="s" data-a="edit" data-id="${c.id}">Editar</button>
+				<button class="s ${c.active?'d':''}" data-a="toggle" data-id="${c.id}">${c.active?'Bloquear':'Desbloquear'}</button>
+				<button class="s" data-a="reset" data-id="${c.id}">Liberar nova senha</button>
+				<button class="s d" data-a="del" data-id="${c.id}">Excluir</button>
+			</td></tr>`;
+		if(open.has(c.id)){
+			html += `<tr class="sub"><td colspan="6">` + (devs.length ? `<table>${devs.map(d=>`<tr>
+				<td>${esc(d.label||'(sem nome)')}</td>
+				<td>Primeiro acesso: ${fmtDT(d.first_seen)}</td>
+				<td>Último acesso: ${fmtDT(d.last_seen)}</td>
+				<td><span class="tag ${d.blocked?'t-bl':'t-ok'}">${d.blocked?'Bloqueado':'Autorizado'}</span></td>
+				<td class="act">
+					<button class="s" data-a="dtoggle" data-id="${d.id}">${d.blocked?'Autorizar':'Bloquear'}</button>
+					<button class="s d" data-a="ddel" data-id="${d.id}">Remover</button>
+				</td></tr>`).join('')}</table>` : '<span class="hint">Nenhum computador registrado ainda.</span>') + `</td></tr>`;
+		}
+		return html;
+	}).join('');
+	$('#empty').textContent = res.length ? '' : (clients.length ? 'Nenhum cliente encontrado.' : 'Nenhum cliente cadastrado ainda.');
+}
+
+/* ---------- cadastrar ---------- */
+$('#n-add').onclick = async () => {
+	const code = $('#n-code').value.toLowerCase().replace(/[^a-z0-9_-]/g,'');
+	const msg = $('#n-msg'); msg.className = 'msg';
+	if(code.length < 3){ msg.textContent='O código precisa ter pelo menos 3 letras ou números.'; msg.classList.add('err'); return; }
+	const row = { code, name: $('#n-name').value.trim(), valid_until: $('#n-valid').value || null, max_devices: Math.max(1, parseInt($('#n-max').value)||1) };
+	const { error } = await sb.from('clients').insert(row);
+	if(error){ msg.textContent = error.code==='23505' ? 'Já existe um cliente com esse código.' : 'Erro: ' + error.message; msg.classList.add('err'); return; }
+	msg.textContent = `Cliente cadastrado. Passe a ele o código ${code.toUpperCase()} — ele cria a própria senha em "Primeiro acesso".`;
+	msg.classList.add('ok');
+	$('#n-name').value=''; $('#n-valid').value=''; $('#n-max').value=1;
+	$('#n-code').value = 'cli-' + Math.random().toString(36).slice(2,6);
+	load();
+};
+
+/* ---------- ações da lista ---------- */
+$('#list').addEventListener('click', async e => {
+	const b = e.target.closest('button'); if(!b) return;
+	const id = b.dataset.id, a = b.dataset.a;
+	const c = clients.find(x => x.id === id);
+	let err = null;
+	if(a==='devs'){ open.has(id) ? open.delete(id) : open.add(id); return render(); }
+	if(a==='toggle'){
+		if(c.active && !confirm(`Bloquear ${c.code.toUpperCase()} (${c.name})?`)) return;
+		({ error: err } = await sb.from('clients').update({ active: !c.active }).eq('id', id));
+	}else if(a==='edit'){
+		const v = prompt('Válido até (AAAA-MM-DD). Deixe vazio para sem prazo:', c.valid_until || '');
+		if(v === null) return;
+		if(v.trim() && !/^\d{4}-\d{2}-\d{2}$/.test(v.trim())){ alert('Use o formato AAAA-MM-DD, por exemplo 2027-01-31.'); return; }
+		const m = prompt('Máximo de computadores simultâneos:', c.max_devices);
+		if(m === null) return;
+		const n = Math.max(1, parseInt(m)||1);
+		const nome = prompt('Nome do cliente:', c.name || '');
+		if(nome === null) return;
+		({ error: err } = await sb.from('clients').update({ valid_until: v.trim()||null, max_devices: n, name: nome.trim() }).eq('id', id));
+	}else if(a==='reset'){
+		if(!c.user_id){ alert('Esse cliente ainda não criou senha.'); return; }
+		if(!confirm(`Apagar a senha de ${c.code.toUpperCase()}? Ele vai criar outra em "Primeiro acesso".`)) return;
+		({ error: err } = await sb.rpc('admin_reset_client', { p_client: id }));
+	}else if(a==='del'){
+		if(!confirm(`EXCLUIR ${c.code.toUpperCase()} (${c.name}) definitivamente?`)) return;
+		({ error: err } = await sb.rpc('admin_delete_client', { p_client: id }));
+	}else if(a==='dtoggle' || a==='ddel'){
+		const d = clients.flatMap(x=>x.devices||[]).find(x => x.id === id);
+		if(a==='dtoggle') ({ error: err } = await sb.from('devices').update({ blocked: !d.blocked }).eq('id', id));
+		else{ if(!confirm('Remover este computador da lista?')) return; ({ error: err } = await sb.from('devices').delete().eq('id', id)); }
+	}
+	if(err) alert('Erro: ' + err.message);
+	load();
+});
+
+/* ---------- início ---------- */
+(async()=>{
+	const { data:{ session } } = await sb.auth.getSession();
+	if(session && session.user.email === ADMIN_EMAIL) enter();
+})();
+</script>
+</body>
+</html>
